@@ -456,12 +456,6 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
-                if query.isEmpty, selectedCategory == nil, !favoritesOnly, let daily = store.prompts.isEmpty ? nil : store.prompts[Calendar.current.ordinality(of: .day, in: .year, for: Date())! % store.prompts.count] {
-                    NavigationLink { PromptDetailView(prompt: daily, isFavorite: favoriteIDs.contains(daily.id), toggleFavorite: { toggleFavorite(daily.id) }) } label: {
-                        HStack { Image(systemName: "sparkles"); Text("\(L("每日推荐", "Daily pick")) · \(daily.displayTitle)").lineLimit(1); Spacer(); Image(systemName: "chevron.right") }
-                            .font(.system(size: 13, weight: .semibold)).padding(12).background(.ultraThinMaterial).cornerRadius(16)
-                    }.buttonStyle(.plain).padding(.horizontal, 12).padding(.top, 4)
-                }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     ForEach(filtered) { prompt in
                         NavigationLink {
