@@ -1,0 +1,88 @@
+name: MuseVideoPrompts
+options:
+  bundleIdPrefix: com.ethan
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+    EXPANDED_CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_TEAM: ""
+    PROVISIONING_PROFILE_SPECIFIER: ""
+targets:
+  MuseVideoPrompts:
+    type: application
+    platform: iOS
+    sources:
+      - path: MuseVideoPromptsApp/MuseVideoPromptsApp.swift
+      - path: MuseVideoPromptsApp/Assets.xcassets
+    preBuildScripts:
+      - name: Generate App Icon
+        script: |
+          python3 - <<'PYEOF'
+          import base64, hashlib, os, struct, sys
+          srcroot = os.environ.get("SRCROOT", ".")
+          src = os.path.join(srcroot, "AppIconSource.png.b64")
+          out = os.path.join(srcroot, "MuseVideoPromptsApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png")
+          if os.path.exists(out) and os.path.getsize(out) == 49421:
+              print("icon already present")
+              sys.exit(0)
+          with open(src, "rb") as f:
+              data = base64.b64decode(f.read())
+          ok = (len(data) == 49421
+                and hashlib.sha256(data).hexdigest() == "72007240da9c2ae3911abe3cdec33e78625ea8538e3d54885794f51186354706"
+                and data[:8] == b"\x89PNG\r\n\x1a\n"
+                and struct.unpack(">II", data[16:24]) == (1024, 1024))
+          if not ok:
+              print("ERROR: App icon verification failed", len(data))
+              sys.exit(1)
+          os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+          with open(out, "wb") as f:
+              f.write(data)
+          print("wrote", out, len(data))
+          PYEOF
+    info:
+      path: MuseVideoPromptsApp/Info.plist
+      properties:
+        CFBundleDisplayName: 提示词库
+        CFBundleName: 提示词库
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIRequiresFullScreen: false
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ethan.musevideoprompts
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: targeted
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: "NO"
+        DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+        GCC_GENERATE_DEBUGGING_SYMBOLS: "YES"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        EXPANDED_CODE_SIGN_IDENTITY: ""
+        DEVELOPMENT_TEAM: ""
+        PROVISIONING_PROFILE_SPECIFIER: ""
+schemes:
+  MuseVideoPrompts:
+    build:
+      targets:
+        MuseVideoPrompts: all
