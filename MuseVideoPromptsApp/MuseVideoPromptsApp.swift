@@ -327,20 +327,27 @@ struct ContentView: View {
             .buttonStyle(.plain)
 
             if categoriesExpanded {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        chip(label: "全部 \(store.prompts.count)", selected: selectedCategory == nil) {
-                            selectedCategory = nil
-                        }
-                        ForEach(categories, id: \.key) { cat in
-                            chip(label: "\(cat.label) \(cat.count)", selected: selectedCategory == cat.key) {
-                                selectedCategory = (selectedCategory == cat.key) ? nil : cat.key
-                            }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6),
+                                    GridItem(.flexible(), spacing: 6),
+                                    GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                    chip(label: "全部 \(store.prompts.count)", selected: selectedCategory == nil) {
+                        selectedCategory = nil
+                        withAnimation(.easeInOut(duration: 0.22)) { categoriesExpanded = false }
+                    }
+                    ForEach(categories, id: \.key) { cat in
+                        chip(label: "\(cat.label) \(cat.count)", selected: selectedCategory == cat.key) {
+                            selectedCategory = (selectedCategory == cat.key) ? nil : cat.key
+                            withAnimation(.easeInOut(duration: 0.22)) { categoriesExpanded = false }
                         }
                     }
-                    .padding(.horizontal, 2)
-                    .padding(.vertical, 2)
                 }
+                .padding(8)
+                .background(.ultraThinMaterial)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(
+                    LinearGradient(colors: [Color.white.opacity(0.9), Color.white.opacity(0.25)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    lineWidth: 1))
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
@@ -354,8 +361,9 @@ struct ContentView: View {
             Text(label)
                 .font(.system(size: 12, weight: selected ? .semibold : .regular))
                 .lineLimit(1)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 7)
                 .background(selected ? Color.primary : Color.white.opacity(0.45))
                 .foregroundColor(selected ? Color(UIColor.systemBackground) : .primary)
                 .clipShape(Capsule())
@@ -694,13 +702,10 @@ struct AboutView: View {
                     if let d = lastUpdated {
                         LabeledContent("最近更新", value: d.formatted(date: .abbreviated, time: .shortened))
                     }
-                    Text("打开 App 会自动从 GitHub 拉取最新数据并缓存到本机；下拉列表可手动刷新。收藏只保存在本机。")
-                        .font(.footnote).foregroundColor(.secondary)
                 }
                 Section("来源与版权") {
-                    Text("数据来自 apimodels/muse-video-prompts：创作者在 X 上发布的 Muse Video 提示词，逐字全文收录、注明作者并附原帖链接，依 CC BY 4.0 授权使用。提示词版权归各作者；视频只链接原帖地址，不转存。")
+                    Text("数据来源于网络")
                         .font(.footnote).foregroundColor(.secondary)
-                    Link("GitHub 仓库", destination: URL(string: "https://github.com/apimodels/muse-video-prompts")!)
                     Link("网页版", destination: URL(string: "https://apimodels.github.io/muse-video-prompts/")!)
                 }
                 Section("版本") {
