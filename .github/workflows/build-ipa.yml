@@ -1,0 +1,60 @@
+name: Build MuseVideoPrompts v1.0 unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract uploaded source package if present
+        run: |
+          ZIP="$(ls -t MuseVideoPrompts-v*-source.zip 2>/dev/null | head -n 1 || true)"
+          if [ -n "$ZIP" ]; then
+            echo "Extracting $ZIP"
+            unzip -o "$ZIP" -x '.github/workflows/build-ipa.yml'
+          else
+            echo "No source zip in repo root; using checked-out sources."
+          fi
+      - name: Verify sources
+        run: |
+          set -euo pipefail
+          test -f MuseVideoPromptsApp/MuseVideoPromptsApp.swift
+          test -f AppIconSource.png.b64
+          grep -q 'MARKETING_VERSION: "1.0"' project.yml
+          grep -q 'CURRENT_PROJECT_VERSION: "1"' project.yml
+          grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.ethan.musevideoprompts' project.yml
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build unsigned app
+        run: |
+          set -euo pipefail
+          xcodebuild -project MuseVideoPrompts.xcodeproj -scheme MuseVideoPrompts -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find build/Build/Products -type d -name '*.app' | head -n 1)"
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "ERROR: no .app found"
+            find build -maxdepth 4 -print || true
+            exit 1
+          fi
+          rm -rf Payload MuseVideoPrompts.ipa MuseVideoPrompts.ipa.sha256
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          APP_NAME="$(basename "$APP_PATH")"
+          test -f "Payload/$APP_NAME/Info.plist"
+          zip -r MuseVideoPrompts.ipa Payload
+          test -s MuseVideoPrompts.ipa
+          shasum -a 256 MuseVideoPrompts.ipa > MuseVideoPrompts.ipa.sha256
+          cat MuseVideoPrompts.ipa.sha256
+          ls -lh MuseVideoPrompts.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MuseVideoPrompts-v1.0-unsigned-ipa
+          path: |
+            MuseVideoPrompts.ipa
+            MuseVideoPrompts.ipa.sha256
+          if-no-files-found: error
