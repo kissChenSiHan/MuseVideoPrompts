@@ -253,9 +253,9 @@ struct ContentView: View {
                     content
                 }
             }
-            .navigationTitle("Muse Video 提示词")
+            .navigationTitle("Muse 视频提示词")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, prompt: "搜索：地铁、POV、旗袍、vlog…")
+            .searchable(text: $query, prompt: "搜索")
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
@@ -704,9 +704,10 @@ struct AboutView: View {
                     }
                 }
                 Section("来源与版权") {
-                    Text("数据来源于网络")
+                    Text("本 App 的提示词数据来源于网络，来自网页版 Muse Video 提示词库（apimodels.github.io/muse-video-prompts），为创作者在 X 上公开发布的 Muse Video 提示词合集。本人只是把这个网页做成了 iOS IPA 包，方便在手机上搜索、分类、收藏和一键复制提示词；提示词内容本身归原作者所有。")
                         .font(.footnote).foregroundColor(.secondary)
-                    Link("网页版", destination: URL(string: "https://apimodels.github.io/muse-video-prompts/")!)
+                    Link("数据来源网页版", destination: URL(string: "https://apimodels.github.io/muse-video-prompts/")!)
+                    Link("我的开源地址", destination: URL(string: "https://github.com/kissChenSiHan/MuseVideoPrompts")!)
                 }
                 Section("版本") {
                     LabeledContent("版本", value: "1.0 (1)")
