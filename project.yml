@@ -47,8 +47,8 @@ targets:
     info:
       path: MuseVideoPromptsApp/Info.plist
       properties:
-        CFBundleDisplayName: 提示词库
-        CFBundleName: 提示词库
+        CFBundleDisplayName: Muse词库
+        CFBundleName: Muse词库
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
