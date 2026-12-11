@@ -211,6 +211,19 @@ struct ContentView: View {
     @State private var showAbout = false
     @State private var categoriesExpanded = false
     @AppStorage("favoriteIDs") private var favoriteIDsRaw = ""
+    @AppStorage("appLanguage") private var appLanguage = "zh"
+    @AppStorage("warmMode") private var warmMode = false
+    @AppStorage("fontScale") private var fontScale = 1.0
+    @AppStorage("searchHistory") private var searchHistoryRaw = ""
+    @AppStorage("recentIDs") private var recentIDsRaw = ""
+    @AppStorage("copyHistory") private var copyHistoryRaw = ""
+    @State private var aspectFilter: String? = nil
+    @State private var recentOnly = false
+    @State private var sortMode = 0
+    @State private var randomPrompt: VideoPrompt? = nil
+    @State private var showSplash = true
+    private var en: Bool { appLanguage == "en" }
+    private func L(_ zh: String, _ enText: String) -> String { en ? enText : zh }
 
     private var favoriteIDs: Set<String> {
         Set(favoriteIDsRaw.split(separator: ",").map(String.init))
@@ -236,12 +249,24 @@ struct ContentView: View {
 
     private var filtered: [VideoPrompt] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        return store.prompts.filter { p in
+        var list = store.prompts.filter { p in
             if let c = selectedCategory, p.category != c { return false }
+            if let a = aspectFilter, p.aspect != a { return false }
             if favoritesOnly, !favoriteIDs.contains(p.id) { return false }
+            if recentOnly, !recentIDsRaw.split(separator: ",").map(String.init).contains(p.id) { return false }
             if !q.isEmpty, !p.searchHaystack.contains(q) { return false }
             return true
         }
+        if sortMode == 1 { list.sort { ($0.author ?? "") < ($1.author ?? "") } }
+        if sortMode == 2 { list.sort { ($0.seconds ?? 0) < ($1.seconds ?? 0) } }
+        return list
+    }
+    private func copyText(_ text: String) {
+        UIPasteboard.general.string = text
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        var h = copyHistoryRaw.split(separator: "\n").map(String.init)
+        h.insert(String(text.prefix(60)), at: 0)
+        copyHistoryRaw = Array(h.prefix(20)).joined(separator: "\n")
     }
 
     var body: some View {
@@ -253,9 +278,10 @@ struct ContentView: View {
                     content
                 }
             }
-            .navigationTitle("Muse 视频提示词")
+            .navigationTitle(L("Muse 视频提示词", "Muse Video Prompts"))
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $query, prompt: "搜索")
+            .searchable(text: $query, prompt: L("搜索", "Search"))
+            .onSubmit(of: .search) { let q = query.trimmingCharacters(in: .whitespaces); if !q.isEmpty { var h = searchHistoryRaw.split(separator: ",").map(String.init).filter { $0 != q }; h.insert(q, at: 0); searchHistoryRaw = Array(h.prefix(10)).joined(separator: ",") } }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button {
@@ -266,14 +292,31 @@ struct ContentView: View {
                     .accessibilityLabel("只看收藏")
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
+                    HStack(spacing: 14) {
+                        Button { randomPrompt = store.prompts.randomElement() } label: { Image(systemName: "dice") }
+                        Button { recentOnly.toggle() } label: { Image(systemName: recentOnly ? "clock.fill" : "clock") }
+                        Menu {
+                            Button(L("默认排序", "Default")) { sortMode = 0 }
+                            Button(L("按作者", "By author")) { sortMode = 1 }
+                            Button(L("按时长", "By duration")) { sortMode = 2 }
+                            if favoritesOnly { Button(L("批量复制收藏", "Copy all favorites")) { copyText(filtered.map { $0.blocks.map(\.text).joined(separator: "\n") }.joined(separator: "\n\n---\n\n")) } }
+                        } label: { Image(systemName: "arrow.up.arrow.down") }
                     Button {
                         showAbout = true
                     } label: {
                         Image(systemName: "info.circle")
                     }
                     .accessibilityLabel("关于")
+                    }
                 }
             }
+            .sheet(item: $randomPrompt) { prompt in
+                NavigationStack { PromptDetailView(prompt: prompt, isFavorite: favoriteIDs.contains(prompt.id), toggleFavorite: { toggleFavorite(prompt.id) }) }
+            }
+            .overlay { if warmMode { Color.orange.opacity(0.08).ignoresSafeArea().allowsHitTesting(false) } }
+            .overlay { if showSplash { ZStack { Color.white.opacity(0.35).background(.ultraThinMaterial); Text("Muse").font(.largeTitle).fontWeight(.bold) }.ignoresSafeArea().transition(.opacity) } }
+            .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { withAnimation { showSplash = false } } }
+            .dynamicTypeSize(fontScale < 0.95 ? .small : (fontScale > 1.1 ? .xLarge : .large))
             .sheet(isPresented: $showAbout) {
                 AboutView(count: store.prompts.count, lastUpdated: store.lastUpdated)
             }
@@ -303,10 +346,10 @@ struct ContentView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "square.grid.2x2")
                         .font(.system(size: 12, weight: .semibold))
-                    Text("分类 · \(selectedCategoryLabel)")
+                    Text("\(L("分类", "Categories")) · \(selectedCategoryLabel)")
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
-                    Text("\(filtered.count) 条")
+                    Text(en ? "\(filtered.count)" : "\(filtered.count) 条")
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                     Spacer()
@@ -330,7 +373,7 @@ struct ContentView: View {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 6),
                                     GridItem(.flexible(), spacing: 6),
                                     GridItem(.flexible(), spacing: 6)], spacing: 6) {
-                    chip(label: "全部 \(store.prompts.count)", selected: selectedCategory == nil) {
+                    chip(label: "\(L("全部", "All")) \(store.prompts.count)", selected: selectedCategory == nil) {
                         selectedCategory = nil
                         withAnimation(.easeInOut(duration: 0.22)) { categoriesExpanded = false }
                     }
@@ -349,6 +392,21 @@ struct ContentView: View {
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     lineWidth: 1))
                 .transition(.opacity.combined(with: .move(edge: .top)))
+                HStack(spacing: 6) {
+                    chip(label: L("全部比例", "All ratios"), selected: aspectFilter == nil) { aspectFilter = nil }
+                    chip(label: "9:16", selected: aspectFilter == "9:16") { aspectFilter = "9:16" }
+                    chip(label: "16:9", selected: aspectFilter == "16:9") { aspectFilter = "16:9" }
+                    chip(label: "1:1", selected: aspectFilter == "1:1") { aspectFilter = "1:1" }
+                }
+                if !searchHistoryRaw.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(searchHistoryRaw.split(separator: ",").map(String.init), id: \.self) { h in
+                                chip(label: h, selected: query == h) { query = h }
+                            }
+                        }
+                    }
+                }
             }
         }
         .padding(.horizontal, 12)
@@ -398,6 +456,12 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
+                if query.isEmpty, selectedCategory == nil, !favoritesOnly, let daily = store.prompts.isEmpty ? nil : store.prompts[Calendar.current.ordinality(of: .day, in: .year, for: Date())! % store.prompts.count] {
+                    NavigationLink { PromptDetailView(prompt: daily, isFavorite: favoriteIDs.contains(daily.id), toggleFavorite: { toggleFavorite(daily.id) }) } label: {
+                        HStack { Image(systemName: "sparkles"); Text("\(L("每日推荐", "Daily pick")) · \(daily.displayTitle)").lineLimit(1); Spacer(); Image(systemName: "chevron.right") }
+                            .font(.system(size: 13, weight: .semibold)).padding(12).background(.ultraThinMaterial).cornerRadius(16)
+                    }.buttonStyle(.plain).padding(.horizontal, 12).padding(.top, 4)
+                }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     ForEach(filtered) { prompt in
                         NavigationLink {
@@ -410,12 +474,19 @@ struct ContentView: View {
                             PromptCard(prompt: prompt, isFavorite: favoriteIDs.contains(prompt.id))
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button { copyText(prompt.blocks.map(\.text).joined(separator: "\n\n")) } label: { Label(L("复制全部", "Copy all"), systemImage: "doc.on.doc") }
+                            Button { toggleFavorite(prompt.id) } label: { Label(L("收藏/取消", "Favorite"), systemImage: "star") }
+                            if let a = prompt.author { Button { query = a } label: { Label(L("只看该作者", "This author"), systemImage: "person") } }
+                            ShareLink(item: prompt.blocks.map(\.text).joined(separator: "\n\n")) { Label(L("分享", "Share"), systemImage: "square.and.arrow.up") }
+                        }
+                        .simultaneousGesture(TapGesture(count: 2).onEnded { toggleFavorite(prompt.id) })
                     }
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 4)
                 .padding(.bottom, 8)
-                Text("提示词版权归各作者，逐字全文收录并注明出处；数据来自 apimodels/muse-video-prompts（CC BY 4.0）。")
+                Text(L("数据来源于网络，来自网页版提示词库；本人只是开发了这个 IPA 包。", "Data from the web prompt library; I only built this IPA."))
                     .font(.footnote)
                     .foregroundColor(.secondary)
                     .padding(.horizontal, 16)
@@ -457,6 +528,7 @@ struct PromptCard: View {
                                 .foregroundColor(.secondary)
                         )
                 }
+                Image(systemName: "play.circle.fill").font(.system(size: 18)).foregroundColor(.white.opacity(0.9)).shadow(radius: 3).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).padding(6)
                 if isFavorite {
                     Image(systemName: "star.fill")
                         .font(.system(size: 11))
@@ -475,9 +547,7 @@ struct PromptCard: View {
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 4) {
-                Text(prompt.id)
-                    .font(.system(size: 10))
-                    .foregroundColor(.secondary)
+                if let chars = prompt.chars { tag("\(chars)字") }
                 if let s = prompt.secondsLabel { tag(s) }
                 if let a = prompt.aspect { tag(a) }
                 Spacer(minLength: 0)
@@ -533,12 +603,17 @@ struct PromptDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     header
+                    Button {
+                        UIPasteboard.general.string = prompt.blocks.map(\.text).joined(separator: "\n\n")
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    } label: { Label("复制全部提示词", systemImage: "doc.on.doc.fill").frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
                     mediaSection
                     ForEach(prompt.blocks) { block in
                         blockView(block)
                     }
                     linksSection
-                    Text("提示词版权归作者 \(prompt.author ?? "")，逐字全文收录；视频只链接原帖地址，不转存。数据来自 apimodels/muse-video-prompts，CC BY 4.0。")
+                    Text("数据来源于网络，来自网页版提示词库；本人只是开发了这个 IPA 包，提示词归原作者 \(prompt.author ?? "") 所有。")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                 }
@@ -556,6 +631,9 @@ struct PromptDetailView: View {
             }
         }
         .onAppear {
+            var r = UserDefaults.standard.string(forKey: "recentIDs")?.split(separator: ",").map(String.init) ?? []
+            r.removeAll { $0 == prompt.id }; r.insert(prompt.id, at: 0)
+            UserDefaults.standard.set(Array(r.prefix(50)).joined(separator: ","), forKey: "recentIDs")
             if player == nil, let v = prompt.videoUrl, let url = URL(string: v) {
                 player = AVPlayer(url: url)
             }
@@ -693,10 +771,27 @@ struct AboutView: View {
     let count: Int
     let lastUpdated: Date?
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("appLanguage") private var appLanguage = "zh"
+    @AppStorage("warmMode") private var warmMode = false
+    @AppStorage("fontScale") private var fontScale = 1.0
+    @AppStorage("copyHistory") private var copyHistoryRaw = ""
 
     var body: some View {
         NavigationStack {
             List {
+                Section(appLanguage == "en" ? "Settings" : "设置") {
+                    Picker(appLanguage == "en" ? "Language" : "语言", selection: $appLanguage) {
+                        Text("中文").tag("zh")
+                        Text("English").tag("en")
+                    }
+                    Toggle(appLanguage == "en" ? "Warm night mode" : "夜间护眼暖色", isOn: $warmMode)
+                    HStack { Text(appLanguage == "en" ? "Font size" : "字体大小"); Slider(value: $fontScale, in: 0.85...1.3) }
+                }
+                if !copyHistoryRaw.isEmpty {
+                    Section(appLanguage == "en" ? "Copy history" : "复制记录") {
+                        ForEach(copyHistoryRaw.split(separator: "\n").map(String.init), id: \.self) { Text($0).font(.footnote).lineLimit(1) }
+                    }
+                }
                 Section("提示词库") {
                     LabeledContent("当前条数", value: "\(count)")
                     if let d = lastUpdated {
