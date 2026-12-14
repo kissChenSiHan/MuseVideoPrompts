@@ -1,1 +1,3 @@
-# MuseVideoPrompts
+# 坦克大战
+
+原生 iOS 坦克大战，未签名 IPA 构建分支 tank-build。滑动摇杆移动转弯，按住开火连发，玩家炮弹不伤己方堡垒。

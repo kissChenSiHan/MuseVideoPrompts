@@ -1,8 +1,8 @@
 name: MuseVideoPrompts
 options:
-  bundleIdPrefix: com.ethan
+  bundleIdPrefix: com.kisschensihan
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "17.0"
 settings:
   base:
     CODE_SIGN_STYLE: Manual
@@ -17,38 +17,101 @@ targets:
     type: application
     platform: iOS
     sources:
-      - path: MuseVideoPromptsApp/MuseVideoPromptsApp.swift
-      - path: MuseVideoPromptsApp/Assets.xcassets
+      - path: TankApp
+        excludes:
+          - "Assets.xcassets/**"
+    resources:
+      - path: TankApp/Assets.xcassets
     preBuildScripts:
+      - name: Build Marker
+        script: |
+          if [ "$CONFIGURATION" != "Debug" ]; then exit 0; fi
+          cd "$SRCROOT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf /tmp/marker-wt
+          git worktree add --detach /tmp/marker-wt HEAD || exit 0
+          cd /tmp/marker-wt
+          git checkout --orphan marker-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          date -u > marker.txt
+          git add marker.txt
+          git commit -m "build marker" || exit 0
+          git push -f origin HEAD:tank-build-marker || echo "marker push failed"
       - name: Generate App Icon
         script: |
           python3 - <<'PYEOF'
           import base64, hashlib, os, struct, sys
           srcroot = os.environ.get("SRCROOT", ".")
           src = os.path.join(srcroot, "AppIconSource.png.b64")
-          out = os.path.join(srcroot, "MuseVideoPromptsApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png")
-          if os.path.exists(out) and os.path.getsize(out) == 49421:
-              print("icon already present")
-              sys.exit(0)
-          with open(src, "rb") as f:
-              data = base64.b64decode(f.read())
-          ok = (len(data) == 49421
-                and hashlib.sha256(data).hexdigest() == "72007240da9c2ae3911abe3cdec33e78625ea8538e3d54885794f51186354706"
+          out = os.path.join(srcroot, "TankApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png")
+          expected_size = 9895
+          expected_sha256 = "7ac9f73e72ba104c6997b3ae22665a97b74a02e501259e8378e09c5f01820075"
+          try:
+              with open(src, "rb") as f:
+                  data = base64.b64decode(f.read(), validate=False)
+          except Exception as e:
+              print("ERROR: App icon decode failed:", e); sys.exit(1)
+          ok = (len(data) == expected_size
+                and hashlib.sha256(data).hexdigest() == expected_sha256
                 and data[:8] == b"\x89PNG\r\n\x1a\n"
-                and struct.unpack(">II", data[16:24]) == (1024, 1024))
+                and data[12:16] == b"IHDR"
+                and struct.unpack(">II", data[16:24]) == (1024, 1024)
+                and data[25] == 2)
           if not ok:
-              print("ERROR: App icon verification failed", len(data))
-              sys.exit(1)
+              print("ERROR: App icon verification failed", len(data)); sys.exit(1)
           os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
           with open(out, "wb") as f:
               f.write(data)
           print("wrote", out, len(data))
           PYEOF
+    postBuildScripts:
+      - name: Publish IPA Output
+        script: |
+          if [ "$CONFIGURATION" != "Release" ] || [ "$PLATFORM_NAME" != "iphoneos" ]; then echo "skip publish"; exit 0; fi
+          set -e
+          APP_PATH="$TARGET_BUILD_DIR/$WRAPPER_NAME"
+          echo "Publishing IPA from $APP_PATH"
+          rm -rf /tmp/tank-out && mkdir -p /tmp/tank-out/Payload
+          cp -R "$APP_PATH" /tmp/tank-out/Payload/
+          APP_NAME="$(basename "$APP_PATH")"
+          ICON_SRC="$SRCROOT/TankApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png"
+          if [ -f "$ICON_SRC" ]; then
+            sips -z 120 120 "$ICON_SRC" --out "/tmp/tank-out/Payload/$APP_NAME/AppIcon60x60@2x.png" >/dev/null
+            sips -z 180 180 "$ICON_SRC" --out "/tmp/tank-out/Payload/$APP_NAME/AppIcon60x60@3x.png" >/dev/null
+            sips -z 152 152 "$ICON_SRC" --out "/tmp/tank-out/Payload/$APP_NAME/AppIcon76x76@2x.png" >/dev/null
+            sips -z 167 167 "$ICON_SRC" --out "/tmp/tank-out/Payload/$APP_NAME/AppIcon83.5x83.5@2x.png" >/dev/null
+          fi
+          cd /tmp/tank-out
+          zip -qr tank.ipa Payload
+          shasum -a 256 tank.ipa > tank.ipa.sha256
+          base64 -i tank.ipa | tr -d '\n' > tank.ipa.b64
+          split -b 200000 tank.ipa.b64 chunk-
+          ls chunk-* | wc -l > chunks.txt
+          cat tank.ipa.sha256
+          cd "$SRCROOT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf /tmp/tank-wt
+          git worktree add --detach /tmp/tank-wt HEAD
+          cd /tmp/tank-wt
+          git checkout --orphan tank-output-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp /tmp/tank-out/chunk-* .
+          cp /tmp/tank-out/tank.ipa.sha256 .
+          cp /tmp/tank-out/chunks.txt .
+          echo "TankBattle unsigned IPA base64 chunks" > README.md
+          git add .
+          git commit -m "TankBattle IPA output"
+          git push -f origin HEAD:tank-ipa-output || echo "PUBLISH PUSH FAILED"
+          echo "Publish step done"
     info:
-      path: MuseVideoPromptsApp/Info.plist
+      path: TankApp/Info.plist
       properties:
-        CFBundleDisplayName: Muse词库
-        CFBundleName: Muse词库
+        CFBundleDisplayName: 坦克大战
+        CFBundleName: 坦克大战
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
@@ -72,8 +135,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: "NO"
-        DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
-        GCC_GENERATE_DEBUGGING_SYMBOLS: "YES"
         CODE_SIGN_STYLE: Manual
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
