@@ -29,9 +29,9 @@ enum ParseError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .noLinkFound:
-            return "没找到链接，把抖音分享的整段文案粘贴进来就行"
+            return "没找到链接，把分享的整段文案粘贴进来就行"
         case .unsupportedLink:
-            return "这个链接不是抖音作品链接，换一个试试"
+            return "这个链接暂时不支持，换一个分享链接试试"
         case .network(let message):
             return "网络请求失败：\(message)，检查网络后重试"
         case .workNotFound:
@@ -39,7 +39,7 @@ enum ParseError: LocalizedError {
         case .noMedia:
             return "解析到了作品，但没拿到图片或视频地址，稍后重试"
         case .blocked:
-            return "抖音暂时拦截了这次请求，过一会儿再试"
+            return "平台暂时拦截了这次请求，过一会儿再试"
         }
     }
 }
