@@ -30,14 +30,14 @@ struct ParseView: View {
     @FocusState private var inputFocused: Bool
 
     private var appTitle: String {
-        customAppName.trimmingCharacters(in: .whitespaces).isEmpty ? "去水印工具" : customAppName
+        customAppName.trimmingCharacters(in: .whitespaces).isEmpty ? "去水印" : customAppName
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("粘贴抖音分享链接，下载无水印原图和原视频")
+                    Text("粘贴分享链接，下载无水印原图和原视频")
                         .font(.body)
                         .foregroundStyle(.secondary)
 
@@ -71,7 +71,7 @@ struct ParseView: View {
                         .focused($inputFocused)
                         .overlay(alignment: .topLeading) {
                             if input.isEmpty {
-                                Text("把抖音复制的整段分享文案粘贴到这里")
+                                Text("把复制的整段分享文案粘贴到这里")
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 16)
@@ -242,7 +242,7 @@ struct ParseView: View {
                             Text(statusMessage ?? "正在保存…")
                         } else {
                             Image(systemName: "arrow.down.to.line")
-                            Text("全部保存到相册（\(work.imageURLs.count) 张）")
+                            Text("一次性下载全部图片（\(work.imageURLs.count) 张）")
                         }
                     }
                     .font(.headline)
@@ -451,7 +451,7 @@ struct HistoryView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 8))
                                 }
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(item.work.title.isEmpty ? "抖音作品" : item.work.title)
+                                    Text(item.work.title.isEmpty ? "分享作品" : item.work.title)
                                         .font(.body.weight(.semibold))
                                         .lineLimit(2)
                                     Text(item.work.isVideo
@@ -530,7 +530,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section("显示信息（自己改）") {
-                    TextField("App 名称（留空显示「去水印工具」）", text: $customAppName)
+                    TextField("App 名称（留空显示「去水印」）", text: $customAppName)
                     TextField("联系方式（留空不显示）", text: $customContact)
                     TextField("关于文案（留空不显示）", text: $customAbout, axis: .vertical)
                         .lineLimit(3...6)
@@ -545,7 +545,7 @@ struct SettingsView: View {
                     }
                 }
                 Section("说明") {
-                    Text("粘贴抖音分享链接即可解析无水印原图和原视频，不需要登录抖音账号。")
+                    Text("粘贴分享链接即可解析无水印原图和原视频，不需要登录账号。")
                     Text("仅供个人收藏学习，版权归原作者。")
                         .foregroundStyle(.secondary)
                     HStack {
