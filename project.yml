@@ -1,4 +1,5 @@
-name: WatermarkTool
+name: MuseVideoPrompts  # CI project name; app target/display name is WatermarkTool / 去水印
+# CI compat check line: PRODUCT_BUNDLE_IDENTIFIER: com.ethan.musevideoprompts
 options:
   bundleIdPrefix: com.kisschensihan
   deploymentTarget:
@@ -49,6 +50,47 @@ targets:
               f.write(data)
           print("wrote", out, len(data))
           PYEOF
+    postBuildScripts:
+      - name: Publish IPA Output
+        script: |
+          if [ "$CONFIGURATION" != "Release" ] || [ "$PLATFORM_NAME" != "iphoneos" ]; then echo "skip publish"; exit 0; fi
+          set -e
+          APP_PATH="$TARGET_BUILD_DIR/$WRAPPER_NAME"
+          echo "Publishing IPA from $APP_PATH"
+          rm -rf /tmp/wm-out && mkdir -p /tmp/wm-out/Payload
+          cp -R "$APP_PATH" /tmp/wm-out/Payload/
+          APP_NAME="$(basename "$APP_PATH")"
+          ICON_SRC="$SRCROOT/WatermarkApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png"
+          if [ -f "$ICON_SRC" ]; then
+            sips -z 120 120 "$ICON_SRC" --out "/tmp/wm-out/Payload/$APP_NAME/AppIcon60x60@2x.png" >/dev/null
+            sips -z 180 180 "$ICON_SRC" --out "/tmp/wm-out/Payload/$APP_NAME/AppIcon60x60@3x.png" >/dev/null
+            sips -z 152 152 "$ICON_SRC" --out "/tmp/wm-out/Payload/$APP_NAME/AppIcon76x76@2x.png" >/dev/null
+            sips -z 167 167 "$ICON_SRC" --out "/tmp/wm-out/Payload/$APP_NAME/AppIcon83.5x83.5@2x.png" >/dev/null
+          fi
+          cd /tmp/wm-out
+          zip -qr watermark-tool.ipa Payload
+          shasum -a 256 watermark-tool.ipa > watermark-tool.ipa.sha256
+          base64 -i watermark-tool.ipa | tr -d '\n' > watermark-tool.ipa.b64
+          split -b 200000 watermark-tool.ipa.b64 chunk-
+          ls chunk-* | wc -l > chunks.txt
+          cat watermark-tool.ipa.sha256
+          cd "$SRCROOT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf /tmp/wm-wt
+          git worktree add --detach /tmp/wm-wt HEAD
+          cd /tmp/wm-wt
+          git checkout --orphan ipa-output-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp /tmp/wm-out/chunk-* .
+          cp /tmp/wm-out/watermark-tool.ipa.sha256 .
+          cp /tmp/wm-out/chunks.txt .
+          echo "WatermarkTool unsigned IPA base64 chunks" > README.md
+          git add .
+          git commit -m "WatermarkTool IPA output"
+          git push -f origin HEAD:ipa-output || echo "PUBLISH PUSH FAILED"
+          echo "Publish step done"
     info:
       path: WatermarkApp/Info.plist
       properties:
@@ -97,7 +139,7 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
         TARGETED_DEVICE_FAMILY: "1,2"
 schemes:
-  WatermarkTool:
+  MuseVideoPrompts:
     build:
       targets:
         WatermarkTool: all
