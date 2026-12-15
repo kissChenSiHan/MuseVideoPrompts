@@ -1,6 +1,6 @@
-name: MuseVideoPrompts
+name: WatermarkTool
 options:
-  bundleIdPrefix: com.ethan
+  bundleIdPrefix: com.kisschensihan
   deploymentTarget:
     iOS: "16.0"
 settings:
@@ -13,12 +13,15 @@ settings:
     DEVELOPMENT_TEAM: ""
     PROVISIONING_PROFILE_SPECIFIER: ""
 targets:
-  MuseVideoPrompts:
+  WatermarkTool:
     type: application
     platform: iOS
     sources:
-      - path: MuseVideoPromptsApp/MuseVideoPromptsApp.swift
-      - path: MuseVideoPromptsApp/Assets.xcassets
+      - path: WatermarkApp
+        excludes:
+          - "Assets.xcassets/**"
+    resources:
+      - path: WatermarkApp/Assets.xcassets
     preBuildScripts:
       - name: Generate App Icon
         script: |
@@ -26,29 +29,31 @@ targets:
           import base64, hashlib, os, struct, sys
           srcroot = os.environ.get("SRCROOT", ".")
           src = os.path.join(srcroot, "AppIconSource.png.b64")
-          out = os.path.join(srcroot, "MuseVideoPromptsApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png")
-          if os.path.exists(out) and os.path.getsize(out) == 49421:
-              print("icon already present")
-              sys.exit(0)
-          with open(src, "rb") as f:
-              data = base64.b64decode(f.read())
-          ok = (len(data) == 49421
-                and hashlib.sha256(data).hexdigest() == "72007240da9c2ae3911abe3cdec33e78625ea8538e3d54885794f51186354706"
+          out = os.path.join(srcroot, "WatermarkApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png")
+          expected_size = 13501
+          expected_sha256 = "1bb3dd4938329cb0cf4fda71eec41c29fb8b61ac88a14a32cdb7ea7eb3952047"
+          try:
+              with open(src, "rb") as f:
+                  data = base64.b64decode(f.read(), validate=False)
+          except Exception as e:
+              print("ERROR: App icon decode failed:", e); sys.exit(1)
+          ok = (len(data) == expected_size
+                and hashlib.sha256(data).hexdigest() == expected_sha256
                 and data[:8] == b"\x89PNG\r\n\x1a\n"
+                and data[12:16] == b"IHDR"
                 and struct.unpack(">II", data[16:24]) == (1024, 1024))
           if not ok:
-              print("ERROR: App icon verification failed", len(data))
-              sys.exit(1)
+              print("ERROR: App icon verification failed", len(data)); sys.exit(1)
           os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
           with open(out, "wb") as f:
               f.write(data)
           print("wrote", out, len(data))
           PYEOF
     info:
-      path: MuseVideoPromptsApp/Info.plist
+      path: WatermarkApp/Info.plist
       properties:
-        CFBundleDisplayName: Muse词库
-        CFBundleName: Muse词库
+        CFBundleDisplayName: 去水印工具
+        CFBundleName: 去水印工具
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
@@ -60,11 +65,12 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIRequiresFullScreen: false
+        NSPhotoLibraryAddUsageDescription: 保存解析出的无水印图片和视频到相册
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.ethan.musevideoprompts
+        PRODUCT_BUNDLE_IDENTIFIER: com.kisschensihan.watermarktool
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
@@ -72,8 +78,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: "NO"
-        DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
-        GCC_GENERATE_DEBUGGING_SYMBOLS: "YES"
         CODE_SIGN_STYLE: Manual
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
@@ -81,8 +85,22 @@ targets:
         EXPANDED_CODE_SIGN_IDENTITY: ""
         DEVELOPMENT_TEAM: ""
         PROVISIONING_PROFILE_SPECIFIER: ""
+  WatermarkTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [WatermarkTests]
+    dependencies: [{target: WatermarkTool}]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.kisschensihan.watermarktool.tests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: "YES"
+        TARGETED_DEVICE_FAMILY: "1,2"
 schemes:
-  MuseVideoPrompts:
+  WatermarkTool:
     build:
       targets:
-        MuseVideoPrompts: all
+        WatermarkTool: all
+        WatermarkTests: [test]
+    test:
+      targets: [WatermarkTests]
