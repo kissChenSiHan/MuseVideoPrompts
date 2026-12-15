@@ -30,8 +30,8 @@ targets:
           srcroot = os.environ.get("SRCROOT", ".")
           src = os.path.join(srcroot, "AppIconSource.png.b64")
           out = os.path.join(srcroot, "WatermarkApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png")
-          expected_size = 13501
-          expected_sha256 = "1bb3dd4938329cb0cf4fda71eec41c29fb8b61ac88a14a32cdb7ea7eb3952047"
+          expected_size = 13188
+          expected_sha256 = "8dbdf6585eeb603599c57be69b6a819d9a776137bf68d8438e557696a43fd6e5"
           try:
               with open(src, "rb") as f:
                   data = base64.b64decode(f.read(), validate=False)
@@ -52,8 +52,8 @@ targets:
     info:
       path: WatermarkApp/Info.plist
       properties:
-        CFBundleDisplayName: 去水印工具
-        CFBundleName: 去水印工具
+        CFBundleDisplayName: 去水印
+        CFBundleName: 去水印
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
