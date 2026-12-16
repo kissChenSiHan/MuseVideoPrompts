@@ -130,10 +130,10 @@ struct ParseView: View {
                         .frame(maxWidth: .infinity, minHeight: 56)
                         .background(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                                     ? AnyShapeStyle(Color.gray.opacity(0.6))
-                                    : AnyShapeStyle(LinearGradient(colors: [Color.accentColor.opacity(0.85), Color.accentColor], startPoint: .top, endPoint: .bottom)))
+                                    : AnyShapeStyle(LinearGradient(colors: [Color.cyan.opacity(0.9), Color.accentColor, Color.purple.opacity(0.9)], startPoint: .topLeading, endPoint: .bottomTrailing)))
                         .overlay(Capsule().stroke(Color.white.opacity(0.45), lineWidth: 1))
                         .clipShape(Capsule())
-                        .shadow(color: Color.accentColor.opacity(0.3), radius: 12, y: 6)
+                        .shadow(color: Color.accentColor.opacity(0.55), radius: 18, y: 8)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressFeedbackStyle())
@@ -232,10 +232,10 @@ struct ParseView: View {
                     .font(.headline)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(LinearGradient(colors: [Color.green.opacity(0.85), Color.green], startPoint: .top, endPoint: .bottom))
+                    .background(LinearGradient(colors: [Color.mint.opacity(0.9), Color.green, Color.teal.opacity(0.9)], startPoint: .topLeading, endPoint: .bottomTrailing))
                     .overlay(Capsule().stroke(Color.white.opacity(0.45), lineWidth: 1))
                     .clipShape(Capsule())
-                    .shadow(color: Color.green.opacity(0.3), radius: 12, y: 6)
+                    .shadow(color: Color.green.opacity(0.5), radius: 18, y: 8)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressFeedbackStyle())
@@ -262,10 +262,10 @@ struct ParseView: View {
                     .font(.headline)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(LinearGradient(colors: [Color.green.opacity(0.85), Color.green], startPoint: .top, endPoint: .bottom))
+                    .background(LinearGradient(colors: [Color.mint.opacity(0.9), Color.green, Color.teal.opacity(0.9)], startPoint: .topLeading, endPoint: .bottomTrailing))
                     .overlay(Capsule().stroke(Color.white.opacity(0.45), lineWidth: 1))
                     .clipShape(Capsule())
-                    .shadow(color: Color.green.opacity(0.3), radius: 12, y: 6)
+                    .shadow(color: Color.green.opacity(0.5), radius: 18, y: 8)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressFeedbackStyle())
@@ -582,8 +582,9 @@ struct SettingsView: View {
 struct PressFeedbackStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.65 : 1)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .brightness(configuration.isPressed ? 0.06 : 0)
+            .animation(.spring(response: 0.32, dampingFraction: 0.55), value: configuration.isPressed)
     }
 }
