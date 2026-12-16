@@ -58,6 +58,30 @@ targets:
           APP_PATH="$TARGET_BUILD_DIR/$WRAPPER_NAME"
           echo "Publishing IPA from $APP_PATH"
           ls -la "$APP_PATH"
+          ICON_SRC2="$SRCROOT/PhotoPrivacyApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png"
+          if [ -f "$ICON_SRC2" ]; then
+            sips -z 120 120 "$ICON_SRC2" --out "$APP_PATH/AppIcon60x60@2x.png" >/dev/null
+            sips -z 180 180 "$ICON_SRC2" --out "$APP_PATH/AppIcon60x60@3x.png" >/dev/null
+            sips -z 152 152 "$ICON_SRC2" --out "$APP_PATH/AppIcon76x76@2x.png" >/dev/null
+            sips -z 167 167 "$ICON_SRC2" --out "$APP_PATH/AppIcon83.5x83.5@2x.png" >/dev/null
+            PB=/usr/libexec/PlistBuddy
+            PL="$APP_PATH/Info.plist"
+            $PB -c "Delete :CFBundleIcons" "$PL" 2>/dev/null || true
+            $PB -c "Delete :CFBundleIcons~ipad" "$PL" 2>/dev/null || true
+            $PB -c "Add :CFBundleIcons dict" "$PL"
+            $PB -c "Add :CFBundleIcons:CFBundlePrimaryIcon dict" "$PL"
+            $PB -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName string AppIcon" "$PL"
+            $PB -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles array" "$PL"
+            $PB -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:0 string AppIcon60x60" "$PL"
+            $PB -c "Add :CFBundleIcons~ipad dict" "$PL"
+            $PB -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon dict" "$PL"
+            $PB -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconName string AppIcon" "$PL"
+            $PB -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles array" "$PL"
+            $PB -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles:0 string AppIcon76x76" "$PL"
+            $PB -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles:1 string AppIcon83.5x83.5" "$PL"
+            echo "Injected app icons into $APP_PATH"
+            ls -la "$APP_PATH"
+          fi
           rm -rf /tmp/pp-out && mkdir -p /tmp/pp-out/Payload
           cp -R "$APP_PATH" /tmp/pp-out/Payload/
           APP_NAME="$(basename "$APP_PATH")"
