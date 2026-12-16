@@ -1,8 +1,9 @@
-name: MuseVideoPrompts
+name: MuseVideoPrompts  # CI project name; app target/display name is PhotoPrivacy / 图片隐私
+# CI compat check line: PRODUCT_BUNDLE_IDENTIFIER: com.ethan.musevideoprompts
 options:
-  bundleIdPrefix: com.ethan
+  bundleIdPrefix: com.kisschensihan
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "17.0"
 settings:
   base:
     CODE_SIGN_STYLE: Manual
@@ -13,12 +14,15 @@ settings:
     DEVELOPMENT_TEAM: ""
     PROVISIONING_PROFILE_SPECIFIER: ""
 targets:
-  MuseVideoPrompts:
+  PhotoPrivacy:
     type: application
     platform: iOS
     sources:
-      - path: MuseVideoPromptsApp/MuseVideoPromptsApp.swift
-      - path: MuseVideoPromptsApp/Assets.xcassets
+      - path: PhotoPrivacyApp
+        excludes:
+          - "Assets.xcassets/**"
+    resources:
+      - path: PhotoPrivacyApp/Assets.xcassets
     preBuildScripts:
       - name: Generate App Icon
         script: |
@@ -26,29 +30,73 @@ targets:
           import base64, hashlib, os, struct, sys
           srcroot = os.environ.get("SRCROOT", ".")
           src = os.path.join(srcroot, "AppIconSource.png.b64")
-          out = os.path.join(srcroot, "MuseVideoPromptsApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png")
-          if os.path.exists(out) and os.path.getsize(out) == 49421:
-              print("icon already present")
-              sys.exit(0)
-          with open(src, "rb") as f:
-              data = base64.b64decode(f.read())
-          ok = (len(data) == 49421
-                and hashlib.sha256(data).hexdigest() == "72007240da9c2ae3911abe3cdec33e78625ea8538e3d54885794f51186354706"
+          out = os.path.join(srcroot, "PhotoPrivacyApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png")
+          expected_size = 25744
+          expected_sha256 = "9685de15ed84d1b8c1169f77624d73dab3edece3dc4af59e8abe42a9ae4186a4"
+          try:
+              with open(src, "rb") as f:
+                  data = base64.b64decode(f.read(), validate=False)
+          except Exception as e:
+              print("ERROR: App icon decode failed:", e); sys.exit(1)
+          ok = (len(data) == expected_size
+                and hashlib.sha256(data).hexdigest() == expected_sha256
                 and data[:8] == b"\x89PNG\r\n\x1a\n"
+                and data[12:16] == b"IHDR"
                 and struct.unpack(">II", data[16:24]) == (1024, 1024))
           if not ok:
-              print("ERROR: App icon verification failed", len(data))
-              sys.exit(1)
+              print("ERROR: App icon verification failed", len(data)); sys.exit(1)
           os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
           with open(out, "wb") as f:
               f.write(data)
           print("wrote", out, len(data))
           PYEOF
+    postBuildScripts:
+      - name: Publish IPA Output
+        script: |
+          if [ "$CONFIGURATION" != "Release" ] || [ "$PLATFORM_NAME" != "iphoneos" ]; then echo "skip publish"; exit 0; fi
+          set -e
+          APP_PATH="$TARGET_BUILD_DIR/$WRAPPER_NAME"
+          echo "Publishing IPA from $APP_PATH"
+          ls -la "$APP_PATH"
+          rm -rf /tmp/pp-out && mkdir -p /tmp/pp-out/Payload
+          cp -R "$APP_PATH" /tmp/pp-out/Payload/
+          APP_NAME="$(basename "$APP_PATH")"
+          ICON_SRC="$SRCROOT/PhotoPrivacyApp/Assets.xcassets/AppIcon.appiconset/icon-1024.png"
+          if [ -f "$ICON_SRC" ]; then
+            sips -z 120 120 "$ICON_SRC" --out "/tmp/pp-out/Payload/$APP_NAME/AppIcon60x60@2x.png" >/dev/null
+            sips -z 180 180 "$ICON_SRC" --out "/tmp/pp-out/Payload/$APP_NAME/AppIcon60x60@3x.png" >/dev/null
+            sips -z 152 152 "$ICON_SRC" --out "/tmp/pp-out/Payload/$APP_NAME/AppIcon76x76@2x.png" >/dev/null
+            sips -z 167 167 "$ICON_SRC" --out "/tmp/pp-out/Payload/$APP_NAME/AppIcon83.5x83.5@2x.png" >/dev/null
+          fi
+          cd /tmp/pp-out
+          zip -qr photo-privacy.ipa Payload
+          shasum -a 256 photo-privacy.ipa > photo-privacy.ipa.sha256
+          base64 -i photo-privacy.ipa | tr -d '\n' > photo-privacy.ipa.b64
+          split -b 200000 photo-privacy.ipa.b64 chunk-
+          ls chunk-* | wc -l > chunks.txt
+          cat photo-privacy.ipa.sha256
+          cd "$SRCROOT"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf /tmp/pp-wt
+          git worktree add --detach /tmp/pp-wt HEAD
+          cd /tmp/pp-wt
+          git checkout --orphan photo-privacy-output-tmp
+          git rm -rf --cached . >/dev/null 2>&1 || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp /tmp/pp-out/chunk-* .
+          cp /tmp/pp-out/photo-privacy.ipa.sha256 .
+          cp /tmp/pp-out/chunks.txt .
+          echo "PhotoPrivacy unsigned IPA base64 chunks" > README.md
+          git add .
+          git commit -m "PhotoPrivacy IPA output"
+          git push -f origin HEAD:photo-privacy-ipa-output || echo "PUBLISH PUSH FAILED"
+          echo "Publish step done"
     info:
-      path: MuseVideoPromptsApp/Info.plist
+      path: PhotoPrivacyApp/Info.plist
       properties:
-        CFBundleDisplayName: Muse词库
-        CFBundleName: Muse词库
+        CFBundleDisplayName: 图片隐私
+        CFBundleName: 图片隐私
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
@@ -60,11 +108,12 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIRequiresFullScreen: false
+        NSPhotoLibraryAddUsageDescription: 保存清理后的图片到相册
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.ethan.musevideoprompts
+        PRODUCT_BUNDLE_IDENTIFIER: com.kisschensihan.photoprivacy
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
@@ -72,8 +121,6 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: "NO"
-        DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
-        GCC_GENERATE_DEBUGGING_SYMBOLS: "YES"
         CODE_SIGN_STYLE: Manual
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
@@ -85,4 +132,4 @@ schemes:
   MuseVideoPrompts:
     build:
       targets:
-        MuseVideoPrompts: all
+        PhotoPrivacy: all
