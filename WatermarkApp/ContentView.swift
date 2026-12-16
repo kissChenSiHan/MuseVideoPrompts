@@ -56,8 +56,9 @@ struct ParseView: View {
                             }
                             .padding(12)
                             .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(Color.accentColor.opacity(0.12))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .background(.ultraThinMaterial)
+                            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.35), lineWidth: 1))
+                            .clipShape(RoundedRectangle(cornerRadius: 16))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(PressFeedbackStyle())
@@ -66,8 +67,9 @@ struct ParseView: View {
                     TextEditor(text: $input)
                         .frame(minHeight: 96)
                         .padding(8)
-                        .background(Color.secondary.opacity(0.08))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .background(.ultraThinMaterial)
+                        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.3), lineWidth: 1))
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
                         .focused($inputFocused)
                         .overlay(alignment: .topLeading) {
                             if input.isEmpty {
@@ -87,8 +89,9 @@ struct ParseView: View {
                         } label: {
                             Label("粘贴", systemImage: "doc.on.clipboard")
                                 .frame(maxWidth: .infinity, minHeight: 52)
-                                .background(Color.secondary.opacity(0.15))
-                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                                .background(.ultraThinMaterial)
+                                .overlay(Capsule().stroke(Color.white.opacity(0.35), lineWidth: 1))
+                                .clipShape(Capsule())
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(PressFeedbackStyle())
@@ -101,8 +104,9 @@ struct ParseView: View {
                         } label: {
                             Label("清空", systemImage: "trash")
                                 .frame(maxWidth: .infinity, minHeight: 52)
-                                .background(Color.secondary.opacity(0.15))
-                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                                .background(.ultraThinMaterial)
+                                .overlay(Capsule().stroke(Color.white.opacity(0.35), lineWidth: 1))
+                                .clipShape(Capsule())
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(PressFeedbackStyle())
@@ -125,8 +129,11 @@ struct ParseView: View {
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity, minHeight: 56)
                         .background(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                    ? Color.gray : Color.accentColor)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                                    ? AnyShapeStyle(Color.gray.opacity(0.6))
+                                    : AnyShapeStyle(LinearGradient(colors: [Color.accentColor.opacity(0.85), Color.accentColor], startPoint: .top, endPoint: .bottom)))
+                        .overlay(Capsule().stroke(Color.white.opacity(0.45), lineWidth: 1))
+                        .clipShape(Capsule())
+                        .shadow(color: Color.accentColor.opacity(0.3), radius: 12, y: 6)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(PressFeedbackStyle())
@@ -172,6 +179,11 @@ struct ParseView: View {
                 }
                 .padding(16)
             }
+            .background(
+                LinearGradient(colors: [Color.accentColor.opacity(0.10), Color.clear, Color.purple.opacity(0.08)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .ignoresSafeArea()
+            )
             .navigationTitle(appTitle)
             .onAppear { checkClipboard() }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
@@ -220,8 +232,10 @@ struct ParseView: View {
                     .font(.headline)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(Color.green)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .background(LinearGradient(colors: [Color.green.opacity(0.85), Color.green], startPoint: .top, endPoint: .bottom))
+                    .overlay(Capsule().stroke(Color.white.opacity(0.45), lineWidth: 1))
+                    .clipShape(Capsule())
+                    .shadow(color: Color.green.opacity(0.3), radius: 12, y: 6)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressFeedbackStyle())
@@ -248,8 +262,10 @@ struct ParseView: View {
                     .font(.headline)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(Color.green)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .background(LinearGradient(colors: [Color.green.opacity(0.85), Color.green], startPoint: .top, endPoint: .bottom))
+                    .overlay(Capsule().stroke(Color.white.opacity(0.45), lineWidth: 1))
+                    .clipShape(Capsule())
+                    .shadow(color: Color.green.opacity(0.3), radius: 12, y: 6)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(PressFeedbackStyle())
@@ -295,8 +311,9 @@ struct ParseView: View {
             }
         }
         .padding(12)
-        .background(Color.secondary.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .background(.ultraThinMaterial)
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.white.opacity(0.3), lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 20))
     }
 
     private func copyLinkButton(_ link: String, label: String) -> some View {
@@ -545,8 +562,8 @@ struct SettingsView: View {
                     }
                 }
                 Section("说明") {
-                    Text("粘贴分享链接即可解析无水印原图和原视频，不需要登录账号。")
                     Text("仅供个人收藏学习，版权归原作者。")
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                     HStack {
                         Text("版本")
